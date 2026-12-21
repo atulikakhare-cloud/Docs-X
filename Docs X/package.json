@@ -20,8 +20,24 @@
   "build": {
     "appId": "com.docsx.app",
     "productName": "Docs X",
+    "files": [
+      "main.js",
+      "index.html",
+      "logo.png",
+      "games.js",
+      "games-ui.js",
+      "editor.js",
+      "media.js",
+      "videoEditor.js",
+      "imageEditor.js"
+    ],
     "win": {
-      "target": "nsis"
+      "target": "nsis",
+      "icon": "logo.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
     }
   }
 }
