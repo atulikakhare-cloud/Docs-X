@@ -424,10 +424,43 @@
       <button type="button" onclick="switchTab('media')">🎬 Video</button>
       <button type="button" onclick="switchTab('media')">🖼️ Image</button>
       <select id="fontSelect" onchange="changeEditorFont(this.value)" title="Font">
-        <option value="'Segoe UI', sans-serif">Segoe UI</option>
-        <option value="Georgia, serif">Georgia</option>
-        <option value="'Courier New', monospace">Courier New</option>
-        <option value="Arial, sans-serif">Arial</option>
+        <optgroup label="Sans-Serif">
+          <option value="'Segoe UI', sans-serif">Segoe UI</option>
+          <option value="Arial, sans-serif">Arial</option>
+          <option value="Calibri, sans-serif">Calibri</option>
+          <option value="Verdana, sans-serif">Verdana</option>
+          <option value="Tahoma, sans-serif">Tahoma</option>
+          <option value="'Trebuchet MS', sans-serif">Trebuchet MS</option>
+          <option value="'Arial Black', sans-serif">Arial Black</option>
+          <option value="Impact, sans-serif">Impact</option>
+          <option value="'Gill Sans', sans-serif">Gill Sans</option>
+          <option value="'Century Gothic', sans-serif">Century Gothic</option>
+          <option value="Helvetica, sans-serif">Helvetica</option>
+          <option value="system-ui, sans-serif">System UI</option>
+        </optgroup>
+        <optgroup label="Serif">
+          <option value="Georgia, serif">Georgia</option>
+          <option value="'Times New Roman', serif">Times New Roman</option>
+          <option value="Cambria, serif">Cambria</option>
+          <option value="'Palatino Linotype', Palatino, serif">Palatino</option>
+          <option value="'Book Antiqua', serif">Book Antiqua</option>
+          <option value="Garamond, serif">Garamond</option>
+          <option value="Constantia, serif">Constantia</option>
+        </optgroup>
+        <optgroup label="Monospace (Coding)">
+          <option value="'Courier New', monospace">Courier New</option>
+          <option value="Consolas, monospace">Consolas</option>
+          <option value="'Lucida Console', monospace">Lucida Console</option>
+          <option value="'Cascadia Code', monospace">Cascadia Code</option>
+          <option value="ui-monospace, monospace">UI Monospace</option>
+        </optgroup>
+        <optgroup label="Script & Display">
+          <option value="'Comic Sans MS', cursive">Comic Sans MS</option>
+          <option value="'Brush Script MT', cursive">Brush Script MT</option>
+          <option value="'Lucida Handwriting', cursive">Lucida Handwriting</option>
+          <option value="'Segoe Script', cursive">Segoe Script</option>
+          <option value="fantasy">Fantasy</option>
+        </optgroup>
       </select>
     </div>
   </div>
