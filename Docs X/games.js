@@ -34,12 +34,20 @@ function saveUsersDb() {
   localStorage.setItem('docsx_users_db', JSON.stringify(usersDb));
 }
 
+function syncBalanceStorage() {
+  localStorage.setItem('docceeBalance', String(gameState.docceeBalance));
+  localStorage.setItem('docceeSpent', String(gameState.docceeSpent));
+  localStorage.setItem('docsx_doccee_balance', String(gameState.docceeBalance));
+  localStorage.setItem('docsx_doccee_spent', String(gameState.docceeSpent));
+}
+
 function checkSession() {
   const sessionUser = localStorage.getItem('docsx_active_user');
   if (sessionUser && usersDb[sessionUser]) {
     currentUser = sessionUser;
     gameState = usersDb[currentUser].data;
     document.getElementById('authOverlay').style.display = 'none';
+    syncBalanceStorage();
     updateUI();
   } else {
     document.getElementById('authOverlay').style.display = 'flex';
@@ -91,6 +99,7 @@ function loginSession(username) {
   localStorage.setItem('docsx_active_user', username);
   document.getElementById('authOverlay').style.display = 'none';
   resetAuthMenu();
+  syncBalanceStorage();
   updateUI();
 }
 
@@ -112,9 +121,32 @@ function recordGameWin(gameName, rewardAmount) {
   gameState.docceeBalance += rewardAmount;
   gameState.gamesWon += 1;
   saveCurrentUserData();
+  syncBalanceStorage();
   updateUI();
   showWinPopup(gameName, rewardAmount);
 }
+
+function grantDocceeBonus(amount, label = 'Discovery') {
+  const safeAmount = Math.max(0, Math.floor(Number(amount) || 0));
+  if (!safeAmount) return;
+  gameState.docceeBalance += safeAmount;
+  if (currentUser) {
+    saveCurrentUserData();
+  }
+  syncBalanceStorage();
+  updateUI();
+  showWinPopup(label, safeAmount);
+}
+
+window.onDocceeBalanceChanged = function (nextBalance, nextSpent) {
+  gameState.docceeBalance = Math.max(0, Math.floor(Number(nextBalance) || 0));
+  gameState.docceeSpent = Math.max(0, Math.floor(Number(nextSpent) || 0));
+  if (currentUser) {
+    saveCurrentUserData();
+  }
+  syncBalanceStorage();
+  updateUI();
+};
 
 function showWinPopup(gameName, rewardAmount) {
   const existing = document.getElementById('docceeWinPopup');
@@ -182,6 +214,7 @@ function spendDoccee(amount) {
     gameState.docceeBalance -= amount;
     gameState.docceeSpent += amount;
     saveCurrentUserData();
+    syncBalanceStorage();
     updateUI();
     return true;
   }
