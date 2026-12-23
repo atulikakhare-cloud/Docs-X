@@ -1,6 +1,6 @@
 {
   "name": "docs-x",
-  "version": "1.0.0",
+  "version": "2.36.4",
   "description": "Docs X - Document Editor, Media Studio, and Gaming Hub",
   "main": "main.js",
   "scripts": {
@@ -28,8 +28,8 @@
       "games-ui.js",
       "editor.js",
       "media.js",
-      "videoEditor.js",
-      "imageEditor.js"
+      "video-editor.js",
+      "image-editor.js"
     ],
     "win": {
       "target": "nsis",
