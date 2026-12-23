@@ -6,7 +6,7 @@
   <title>Docs X</title>
   <link rel="icon" type="image/png" href="logo.png">
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
       background: #f8fafc;
@@ -332,8 +332,8 @@
       .tab-btn { padding: 8px 12px; font-size: 13px; }
     }
   </style>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <script src="https://unpkg.com/docx@8.5.0/build/index.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+  <script src="https://unpkg.com/docx@8.5.0/build/index.js" defer onerror="window.__docxCdnFailed = true"></script>
 </head>
 <body>
 
@@ -392,7 +392,7 @@
     </div>
     <div style="display: flex; gap: 12px; align-items: center;">
       <span id="userBadge" style="color: #475569; font-size: 14px; font-weight: 500;">User: Guest</span>
-      <div id="status">Doccee 🪙: 0</div>
+      <div id="status">DOCCEE 🪙: 0</div>
       <button class="btn-logout" onclick="logoutUser()">Logout</button>
     </div>
   </header>
@@ -446,7 +446,8 @@
     </div>
 
     <h2 style="margin-bottom: 15px;">🎮 Mini-Games Hub</h2>
-    <div id="gamesGrid" class="games-grid"></div>
+    <div id="gamingHubView"></div>
+    <div id="gamesGrid" class="games-grid" style="display: none;"></div>
   </div>
 
   <nav class="bottom-hotbar">
@@ -463,10 +464,12 @@
   <script>
     window.addEventListener('load', () => {
       const splash = document.getElementById('splash-screen');
-      setTimeout(() => {
-        splash.classList.add('hidden');
-        setTimeout(() => splash.remove(), 500);
-      }, 1850);
+      if (splash) {
+        setTimeout(() => {
+          splash.classList.add('hidden');
+          setTimeout(() => splash.remove(), 500);
+        }, 1850);
+      }
     });
 
     function toggleSaveMenu(e) {
@@ -474,7 +477,8 @@
       document.getElementById('saveMenu').classList.toggle('open');
     }
     function closeSaveMenu() {
-      document.getElementById('saveMenu').classList.remove('open');
+      const menu = document.getElementById('saveMenu');
+      if (menu) menu.classList.remove('open');
     }
     document.addEventListener('click', closeSaveMenu);
 
@@ -492,13 +496,78 @@
     function changeEditorFont(font) {
       document.getElementById('editor').style.fontFamily = font;
     }
+
+    function renderMediaStudioFallback() {
+      const mount = document.getElementById('mediaStudioMount');
+      if (!mount || mount.dataset.initialized === 'true') return;
+      mount.dataset.initialized = 'true';
+      mount.innerHTML = `
+        <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:24px;display:flex;flex-direction:column;gap:16px;">
+          <h2 style="font-size:20px;">🎨 Media Studio</h2>
+          <p style="color:#475569;font-size:14px;">Preview images or videos locally. If you bundle <code>imageEditor.js</code> and <code>videoEditor.js</code> in your build, they will attach here.</p>
+          <input type="file" id="mediaPicker" accept="image/*,video/*" style="max-width:340px;">
+          <div id="mediaPreviewBox" style="margin-top:8px;"></div>
+        </div>
+      `;
+      const picker = document.getElementById('mediaPicker');
+      picker.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const url = URL.createObjectURL(file);
+        const box = document.getElementById('mediaPreviewBox');
+        box.innerHTML = file.type.startsWith('video/')
+          ? `<video src="${url}" controls style="max-width:100%;max-height:380px;border-radius:10px;"></video>`
+          : `<img src="${url}" alt="Preview" style="max-width:100%;max-height:380px;border-radius:10px;">`;
+      });
+    }
+
+    function switchTab(tab) {
+      const sections = {
+        editor: document.getElementById('editorSection'),
+        media: document.getElementById('mediaSection'),
+        gaming: document.getElementById('gamingSection')
+      };
+      const buttons = {
+        editor: document.getElementById('tab-editor'),
+        media: document.getElementById('tab-media'),
+        gaming: document.getElementById('tab-gaming')
+      };
+
+      const normalized = tab === 'games' ? 'gaming' : tab;
+
+      Object.entries(sections).forEach(([key, el]) => {
+        if (el) el.style.display = key === normalized ? 'flex' : 'none';
+      });
+      Object.entries(buttons).forEach(([key, btn]) => {
+        if (btn) btn.classList.toggle('active', key === normalized);
+      });
+
+      if (normalized === 'media') {
+        if (typeof initMediaStudioUI === 'function') {
+          initMediaStudioUI();
+        } else {
+          renderMediaStudioFallback();
+        }
+      } else if (normalized === 'gaming') {
+        if (typeof updateUI === 'function') updateUI();
+        if (typeof initGamingHubUI === 'function') initGamingHubUI();
+      }
+    }
+
+    const editorEl = document.getElementById('editor');
+    const charCountEl = document.getElementById('charCount');
+    if (editorEl && charCountEl) {
+      editorEl.addEventListener('input', () => {
+        charCountEl.textContent = `${editorEl.value.length} characters`;
+      });
+    }
   </script>
 
-  <script src="games.js"></script>
-  <script src="games-ui.js"></script>
-  <script src="editor.js"></script>
-  <script src="media.js"></script>
-  <script src="videoEditor.js"></script>
-  <script src="imageEditor.js"></script>
+  <script src="games.js" onerror="console.warn('games.js not found')"></script>
+  <script src="games-ui.js" onerror="console.warn('games-ui.js not found')"></script>
+  <script src="editor.js" onerror="console.warn('editor.js not found')"></script>
+  <script src="media.js" onerror="console.warn('media.js not found')"></script>
+  <script src="videoEditor.js" onerror="console.warn('videoEditor.js not found')"></script>
+  <script src="imageEditor.js" onerror="console.warn('imageEditor.js not found')"></script>
 </body>
 </html>
