@@ -113,6 +113,67 @@ function recordGameWin(gameName, rewardAmount) {
   gameState.gamesWon += 1;
   saveCurrentUserData();
   updateUI();
+  showWinPopup(gameName, rewardAmount);
+}
+
+function showWinPopup(gameName, rewardAmount) {
+  const existing = document.getElementById('docceeWinPopup');
+  if (existing) existing.remove();
+
+  const overlay = document.createElement('div');
+  overlay.id = 'docceeWinPopup';
+  overlay.style.cssText = `
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.65);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 9999;
+    backdrop-filter: blur(4px);
+  `;
+
+  overlay.innerHTML = `
+    <div style="
+      background: #1e1e2e;
+      color: #fff;
+      padding: 28px 32px;
+      border-radius: 16px;
+      text-align: center;
+      max-width: 340px;
+      width: 90%;
+      border: 1px solid rgba(255, 215, 0, 0.35);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+      font-family: system-ui, -apple-system, sans-serif;
+    ">
+      <div style="font-size: 42px; margin-bottom: 10px;">🎉🪙</div>
+      <h2 style="margin: 0 0 10px; font-size: 22px; color: #ffd700;">Congratulations!</h2>
+      <p style="margin: 0 0 6px; font-size: 15px; line-height: 1.5; color: #e2e8f0;">
+        You won <strong>${rewardAmount} DOCCEE</strong>${gameName ? ` in <strong>${gameName}</strong>` : ''}!
+      </p>
+      <p style="margin: 0 0 20px; font-size: 13px; color: #94a3b8;">
+        Added to your balance. New total: <strong>${gameState.docceeBalance} 🪙</strong>
+      </p>
+      <button id="closeWinPopupBtn" style="
+        background: #ffd700;
+        color: #111;
+        border: none;
+        padding: 10px 26px;
+        border-radius: 10px;
+        font-size: 14px;
+        font-weight: 700;
+        cursor: pointer;
+      ">Awesome!</button>
+    </div>
+  `;
+
+  document.body.appendChild(overlay);
+
+  const close = () => overlay.remove();
+  overlay.querySelector('#closeWinPopupBtn').addEventListener('click', close);
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) close();
+  });
 }
 
 function spendDoccee(amount) {
@@ -135,7 +196,7 @@ function updateUI() {
 
   const statusEl = document.getElementById('status');
   if (statusEl) {
-    statusEl.innerText = `Doccee 🪙: ${gameState.docceeBalance}`;
+    statusEl.innerText = `DOCCEE 🪙: ${gameState.docceeBalance}`;
   }
 
   const lbTime = document.getElementById('lb-time');
