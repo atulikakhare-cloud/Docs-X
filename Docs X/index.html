@@ -491,7 +491,7 @@
 
   <footer>
     <span id="charCount">0 characters</span>
-    <span>Docs X v1.0</span>
+    <span>Docs X v2.36.4</span>
   </footer>
 
   <script>
@@ -537,7 +537,7 @@
       mount.innerHTML = `
         <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:24px;display:flex;flex-direction:column;gap:16px;">
           <h2 style="font-size:20px;">🎨 Media Studio</h2>
-          <p style="color:#475569;font-size:14px;">Preview images or videos locally. If you bundle <code>imageEditor.js</code> and <code>videoEditor.js</code> in your build, they will attach here.</p>
+          <p style="color:#475569;font-size:14px;">Preview images or videos locally. If you bundle <code>image-editor.js</code> and <code>video-editor.js</code> in your build, they will attach here.</p>
           <input type="file" id="mediaPicker" accept="image/*,video/*" style="max-width:340px;">
           <div id="mediaPreviewBox" style="margin-top:8px;"></div>
         </div>
@@ -576,31 +576,25 @@
       });
 
       if (normalized === 'media') {
-        if (typeof initMediaStudioUI === 'function') {
-          initMediaStudioUI();
+        if (typeof window.renderMediaStudioHub === 'function') {
+          window.renderMediaStudioHub();
         } else {
           renderMediaStudioFallback();
+          if (typeof window.initImageEditorUI === 'function') window.initImageEditorUI();
+          if (typeof window.initVideoEditorUI === 'function') window.initVideoEditorUI();
         }
       } else if (normalized === 'gaming') {
         if (typeof updateUI === 'function') updateUI();
         if (typeof initGamingHubUI === 'function') initGamingHubUI();
       }
     }
-
-    const editorEl = document.getElementById('editor');
-    const charCountEl = document.getElementById('charCount');
-    if (editorEl && charCountEl) {
-      editorEl.addEventListener('input', () => {
-        charCountEl.textContent = `${editorEl.value.length} characters`;
-      });
-    }
   </script>
 
-  <script src="games.js" onerror="console.warn('games.js not found')"></script>
-  <script src="games-ui.js" onerror="console.warn('games-ui.js not found')"></script>
-  <script src="editor.js" onerror="console.warn('editor.js not found')"></script>
-  <script src="media.js" onerror="console.warn('media.js not found')"></script>
-  <script src="videoEditor.js" onerror="console.warn('videoEditor.js not found')"></script>
-  <script src="imageEditor.js" onerror="console.warn('imageEditor.js not found')"></script>
+  <script src="games.js" defer></script>
+  <script src="image-editor.js" defer></script>
+  <script src="video-editor.js" defer></script>
+  <script src="media.js" defer></script>
+  <script src="games-ui.js" defer></script>
+  <script src="editor.js" defer></script>
 </body>
 </html>
