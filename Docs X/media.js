@@ -76,6 +76,7 @@
     const candidates = [
       window.currentUser,
       window.activeUser?.username,
+      localStorage.getItem('docsx_active_user'),
       localStorage.getItem('docsx_current_user'),
       localStorage.getItem('currentUser'),
       document.getElementById('lb-user')?.textContent?.trim()
@@ -157,9 +158,9 @@
     studioState.spentDoccee = Math.max(0, Math.floor((studioState.spentDoccee || 0) + spentDelta));
 
     const balEl = document.getElementById('lb-balance');
-    if (balEl) balEl.textContent = String(safeBalance);
+    if (balEl) balEl.textContent = `${safeBalance} 🪙`;
     const spentEl = document.getElementById('lb-spent');
-    if (spentEl) spentEl.textContent = String(studioState.spentDoccee);
+    if (spentEl) spentEl.textContent = `${studioState.spentDoccee} 🪙`;
 
     localStorage.setItem('docsx_doccee_balance', String(safeBalance));
     localStorage.setItem('docsx_doccee_spent', String(studioState.spentDoccee));
@@ -171,7 +172,7 @@
   }
 
   function setStudioStatus(message) {
-    const statusEl = document.getElementById('status') || document.getElementById('mediaStatus');
+    const statusEl = document.getElementById('mediaStatus');
     if (statusEl) statusEl.textContent = message;
   }
 
@@ -564,6 +565,7 @@
             <button onclick="switchMediaTab('image')" id="btnImgTab" style="background:#2563eb;color:#ffffff;border:none;border-radius:8px;padding:7px 12px;cursor:pointer;font-weight:600;">🖼️ Image Editor</button>
             <button onclick="switchMediaTab('video')" id="btnVidTab" style="background:#e2e8f0;color:#0f172a;border:none;border-radius:8px;padding:7px 12px;cursor:pointer;font-weight:600;">🎬 Video Tools</button>
             <button type="button" id="docsxPacksToggleBtn" class="docsx-packs-btn">Packs</button>
+            <span id="mediaStatus" class="docsx-muted">Ready</span>
           </div>
           <div style="display:flex;gap:8px;align-items:center;font-size:12px;">
             <span id="docsxPassBadge" class="docsx-muted">Pass: Inactive</span>
@@ -631,6 +633,31 @@
     switchMediaTab(studioState.activeTab === 'video' ? 'video' : 'image');
   }
 
+  function switchMediaTab(tab) {
+    const normalized = tab === 'video' ? 'video' : 'image';
+    studioState.activeTab = normalized;
+    saveStudioState();
+
+    const imgBtn = document.getElementById('btnImgTab');
+    const vidBtn = document.getElementById('btnVidTab');
+    const imgView = document.getElementById('imageEditorView');
+    const vidView = document.getElementById('videoEditorView');
+
+    if (imgBtn) {
+      imgBtn.style.background = normalized === 'image' ? '#2563eb' : '#e2e8f0';
+      imgBtn.style.color = normalized === 'image' ? '#ffffff' : '#0f172a';
+    }
+    if (vidBtn) {
+      vidBtn.style.background = normalized === 'video' ? '#2563eb' : '#e2e8f0';
+      vidBtn.style.color = normalized === 'video' ? '#ffffff' : '#0f172a';
+    }
+    if (imgView) imgView.style.display = normalized === 'image' ? 'flex' : 'none';
+    if (vidView) vidView.style.display = normalized === 'video' ? 'flex' : 'none';
+
+    renderOverlaysLayer();
+    window.dispatchEvent(new CustomEvent('docsx:overlays-changed', { detail: { overlays: studioState.overlays } }));
+  }
+
   function bindStudioControls() {
     document.getElementById('docsxPacksToggleBtn')?.addEventListener('click', () => {
       studioState.packsOpen = !studioState.packsOpen;
@@ -658,64 +685,41 @@
           studioState.pickerOpen = !studioState.pickerOpen;
           const drawer = document.getElementById('docsxPickerDrawer');
           if (drawer) drawer.style.display = studioState.pickerOpen ? 'block' : 'none';
-        } else if (tool === 'music') {
-          requestMusicAccess(() => {
-            window.dispatchEvent(new CustomEvent('docsx:music-unlocked'));
-          });
+          renderPickerGrid();
+          saveStudioState();
+          return;
         }
 
-        window.dispatchEvent(new CustomEvent('docsx:tool-selected', { detail: { tool, tab: studioState.activeTab } }));
-        saveStudioState();
+        if (tool === 'music') {
+          requestMusicAccess(() => {
+            if (studioState.activeTab !== 'video') switchMediaTab('video');
+            document.getElementById('musicUploadInput')?.click();
+          });
+          return;
+        }
+
+        window.dispatchEvent(new CustomEvent('docsx:tool-selected', {
+          detail: { tab: studioState.activeTab, tool }
+        }));
       });
     });
 
     document.getElementById('docsxMusicOnceBtn')?.addEventListener('click', () => resolveMusicPurchase('once'));
     document.getElementById('docsxMusicPermBtn')?.addEventListener('click', () => resolveMusicPurchase('permanent'));
     document.getElementById('docsxMusicCancelBtn')?.addEventListener('click', () => {
+      musicPendingCallback = null;
       const modal = document.getElementById('docsxMusicGateModal');
       if (modal) modal.style.display = 'none';
-      musicPendingCallback = null;
     });
-  }
 
-  function switchMediaTab(tab) {
-    studioState.activeTab = tab === 'video' ? 'video' : 'image';
-    const imgView = document.getElementById('imageEditorView');
-    const vidView = document.getElementById('videoEditorView');
-    const btnImg = document.getElementById('btnImgTab');
-    const btnVid = document.getElementById('btnVidTab');
-    if (!imgView || !vidView || !btnImg || !btnVid) return;
-
-    if (studioState.activeTab === 'image') {
-      imgView.style.display = 'flex';
-      vidView.style.display = 'none';
-      btnImg.style.background = '#2563eb';
-      btnImg.style.color = '#ffffff';
-      btnVid.style.background = '#e2e8f0';
-      btnVid.style.color = '#0f172a';
-    } else {
-      imgView.style.display = 'none';
-      vidView.style.display = 'flex';
-      btnVid.style.background = '#2563eb';
-      btnVid.style.color = '#ffffff';
-      btnImg.style.background = '#e2e8f0';
-      btnImg.style.color = '#0f172a';
-    }
-    renderOverlaysLayer();
-    saveStudioState();
+    bindOverlayEvents();
   }
 
   window.switchMediaTab = switchMediaTab;
   window.renderMediaStudioHub = renderMediaStudioHub;
   window.DocsXMediaStudio = {
     getState: () => studioState,
-    hasMasterAccess,
-    isItemUnlocked,
-    requestMusicAccess,
-    deleteOverlay,
-    setStudioStatus
+    setStudioStatus,
+    requestMusicAccess
   };
-
-  bindOverlayEvents();
-  document.addEventListener('DOMContentLoaded', renderMediaStudioHub);
 })();
