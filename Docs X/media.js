@@ -1,5 +1,9 @@
 (() => {
   const STUDIO_STORAGE_PREFIX = 'docsx_media_studio_v1_';
+  const VAULT_DB_NAME = 'DocsXMediaVaultDB';
+  const VAULT_STORE = 'items';
+  const VAULT_INDEX_KEY = 'docsx_media_vault_index_v1';
+
   const EMOJI_FREE_COUNT = 15;
   const SVG_FREE_COUNT = 10;
 
@@ -72,6 +76,234 @@
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><g transform="rotate(${rot} 32 32)">${shapes[variant]}</g></svg>`;
   }
 
+  /* ---------- Shared Media Vault (Drafts & Completed) ---------- */
+  function openVaultDB() {
+    return new Promise((resolve, reject) => {
+      if (!('indexedDB' in window)) return reject(new Error('No IndexedDB'));
+      const req = indexedDB.open(VAULT_DB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(VAULT_STORE)) {
+          db.createObjectStore(VAULT_STORE, { keyPath: 'id' });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  function readVaultIndex() {
+    try {
+      return JSON.parse(localStorage.getItem(VAULT_INDEX_KEY) || '[]');
+    } catch {
+      return [];
+    }
+  }
+
+  function writeVaultIndex(list) {
+    try {
+      localStorage.setItem(VAULT_INDEX_KEY, JSON.stringify(list));
+    } catch {}
+  }
+
+  async function saveVaultRecord({ id, kind, status, name, dataUrl, blob, state }) {
+    const recordId = id || `${kind}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const record = {
+      id: recordId,
+      kind,
+      status: status === 'completed' ? 'completed' : 'draft',
+      name: name || `${kind}-${Date.now()}`,
+      dataUrl: dataUrl || null,
+      blob: blob || null,
+      state: state || {},
+      updatedAt: Date.now()
+    };
+
+    try {
+      const db = await openVaultDB();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(VAULT_STORE, 'readwrite');
+        tx.objectStore(VAULT_STORE).put(record);
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+    } catch {}
+
+    const idx = readVaultIndex().filter((x) => x.id !== recordId);
+    idx.unshift({
+      id: record.id,
+      kind: record.kind,
+      status: record.status,
+      name: record.name,
+      updatedAt: record.updatedAt
+    });
+    writeVaultIndex(idx.slice(0, 80));
+    return record;
+  }
+
+  async function listVaultRecords(kind) {
+    try {
+      const db = await openVaultDB();
+      const rows = await new Promise((resolve, reject) => {
+        const tx = db.transaction(VAULT_STORE, 'readonly');
+        const req = tx.objectStore(VAULT_STORE).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+      return rows
+        .filter((r) => (!kind ? true : r.kind === kind))
+        .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+    } catch {
+      return readVaultIndex().filter((r) => (!kind ? true : r.kind === kind));
+    }
+  }
+
+  async function getVaultRecord(id) {
+    try {
+      const db = await openVaultDB();
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(VAULT_STORE, 'readonly');
+        const req = tx.objectStore(VAULT_STORE).get(id);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      });
+    } catch {
+      return null;
+    }
+  }
+
+  async function deleteVaultRecord(id) {
+    try {
+      const db = await openVaultDB();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(VAULT_STORE, 'readwrite');
+        tx.objectStore(VAULT_STORE).delete(id);
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+    } catch {}
+    writeVaultIndex(readVaultIndex().filter((x) => x.id !== id));
+  }
+
+  function promptSaveOrDiscard(mediaLabel = 'item') {
+    return new Promise((resolve) => {
+      document.getElementById('docsxLeaveModal')?.remove();
+      const backdrop = document.createElement('div');
+      backdrop.id = 'docsxLeaveModal';
+      backdrop.style.cssText =
+        'position:fixed;inset:0;background:rgba(2,6,23,0.65);display:flex;align-items:center;justify-content:center;z-index:10000;padding:16px;';
+      backdrop.innerHTML = `
+        <div style="background:#ffffff;color:#0f172a;border-radius:12px;max-width:380px;width:100%;padding:18px;box-shadow:0 20px 40px rgba(0,0,0,0.35);display:flex;flex-direction:column;gap:12px;">
+          <h3 style="margin:0;font-size:16px;">Save ${mediaLabel} before leaving?</h3>
+          <p style="margin:0;font-size:13px;color:#475569;">Would you like to save this ${mediaLabel} as a draft or delete it?</p>
+          <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
+            <button type="button" data-act="cancel" style="padding:8px 12px;border-radius:8px;border:1px solid #cbd5e1;background:#f8fafc;cursor:pointer;">Cancel</button>
+            <button type="button" data-act="delete" style="padding:8px 12px;border-radius:8px;border:none;background:#dc2626;color:#fff;font-weight:600;cursor:pointer;">Delete</button>
+            <button type="button" data-act="draft" style="padding:8px 14px;border-radius:8px;border:none;background:#2563eb;color:#fff;font-weight:600;cursor:pointer;">Save as Draft</button>
+          </div>
+        </div>
+      `;
+      backdrop.addEventListener('click', (e) => {
+        const act = e.target?.dataset?.act;
+        if (!act) return;
+        backdrop.remove();
+        resolve(act);
+      });
+      document.body.appendChild(backdrop);
+    });
+  }
+
+  async function openVaultDrawer({ kind, onResume }) {
+    document.getElementById('docsxVaultDrawer')?.remove();
+    let activeTab = 'draft';
+
+    const drawer = document.createElement('div');
+    drawer.id = 'docsxVaultDrawer';
+    drawer.style.cssText =
+      'position:fixed;inset:0;background:rgba(2,6,23,0.6);display:flex;justify-content:flex-start;z-index:9999;';
+    drawer.innerHTML = `
+      <div style="background:#0f172a;color:#f8fafc;width:min(360px,92vw);height:100%;padding:16px;display:flex;flex-direction:column;gap:12px;overflow-y:auto;border-right:1px solid #334155;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong style="font-size:15px;">${kind === 'video' ? '🎬 Video' : '🖼️ Image'} Library</strong>
+          <button type="button" id="vaultCloseBtn" style="background:#1e293b;color:#fff;border:1px solid #475569;border-radius:6px;padding:4px 10px;cursor:pointer;">✕</button>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button type="button" data-tab="draft" style="flex:1;padding:7px;border-radius:8px;border:none;background:#2563eb;color:#fff;font-weight:600;cursor:pointer;">Drafts</button>
+          <button type="button" data-tab="completed" style="flex:1;padding:7px;border-radius:8px;border:none;background:#1e293b;color:#cbd5e1;font-weight:600;cursor:pointer;">Completed</button>
+        </div>
+        <div id="vaultList" style="display:flex;flex-direction:column;gap:8px;"></div>
+      </div>
+    `;
+
+    const listEl = drawer.querySelector('#vaultList');
+    const renderList = async () => {
+      const items = (await listVaultRecords(kind)).filter((r) => r.status === activeTab);
+      if (!items.length) {
+        listEl.innerHTML = `<p style="color:#94a3b8;font-size:13px;">No ${activeTab} ${kind}s yet.</p>`;
+        return;
+      }
+      listEl.innerHTML = items
+        .map(
+          (item) => `
+          <div style="background:#1e293b;border:1px solid #334155;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px;">
+            <div style="font-size:13px;font-weight:600;word-break:break-word;">${item.name}</div>
+            <div style="font-size:11px;color:#94a3b8;">${new Date(item.updatedAt || Date.now()).toLocaleString()}</div>
+            <div style="display:flex;gap:6px;">
+              <button type="button" data-resume="${item.id}" style="flex:1;background:#2563eb;color:#fff;border:none;border-radius:6px;padding:6px;cursor:pointer;font-size:12px;">Resume</button>
+              <button type="button" data-del="${item.id}" style="background:#7f1d1d;color:#fecaca;border:none;border-radius:6px;padding:6px 10px;cursor:pointer;font-size:12px;">Delete</button>
+            </div>
+          </div>
+        `
+        )
+        .join('');
+
+      listEl.querySelectorAll('[data-resume]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const rec = await getVaultRecord(btn.dataset.resume);
+          if (rec && onResume) onResume(rec);
+          drawer.remove();
+        });
+      });
+
+      listEl.querySelectorAll('[data-del]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          await deleteVaultRecord(btn.dataset.del);
+          renderList();
+        });
+      });
+    };
+
+    drawer.querySelectorAll('[data-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeTab = btn.dataset.tab;
+        drawer.querySelectorAll('[data-tab]').forEach((b) => {
+          const active = b.dataset.tab === activeTab;
+          b.style.background = active ? '#2563eb' : '#1e293b';
+          b.style.color = active ? '#fff' : '#cbd5e1';
+        });
+        renderList();
+      });
+    });
+
+    drawer.querySelector('#vaultCloseBtn').addEventListener('click', () => drawer.remove());
+    drawer.addEventListener('click', (e) => {
+      if (e.target === drawer) drawer.remove();
+    });
+
+    document.body.appendChild(drawer);
+    renderList();
+  }
+
+  window.DocsXMediaVault = {
+    saveRecord: saveVaultRecord,
+    listRecords: listVaultRecords,
+    getRecord: getVaultRecord,
+    deleteRecord: deleteVaultRecord,
+    promptSaveOrDiscard,
+    openVaultDrawer
+  };
+
+  /* ---------- Studio State & Economy ---------- */
   function getActiveUsername() {
     const candidates = [
       window.currentUser,
@@ -523,7 +755,7 @@
       .docsx-rail-btn { width:44px; height:44px; border-radius:10px; border:1px solid #e2e8f0; background:#f8fafc; color:#0f172a; display:flex; align-items:center; justify-content:center; cursor:pointer; font-size:18px; }
       .docsx-rail-btn.is-active { border-color:#2563eb; background:#eff6ff; color:#1d4ed8; }
       .docsx-stage-wrap { flex:1; position:relative; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:12px; display:flex; flex-direction:column; gap:12px; overflow:hidden; }
-      .docsx-overlay-layer { position:relative; flex:1; min-height:240px; border:1px dashed #cbd5e1; border-radius:10px; background:#f1f5f9; overflow:hidden; }
+      .docsx-overlay-layer { position:relative; flex:1; min-height:140px; border:1px dashed #cbd5e1; border-radius:10px; background:#f1f5f9; overflow:hidden; }
       .docsx-overlay-item { position:absolute; cursor:grab; padding:4px; border:1px solid transparent; }
       .docsx-overlay-item.is-selected { border-color:#2563eb; background:rgba(37,99,235,0.06); border-radius:8px; }
       .docsx-ov-handle { position:absolute; width:20px; height:20px; border-radius:999px; border:1px solid #cbd5e1; background:#ffffff; color:#0f172a; font-size:11px; display:none; align-items:center; justify-content:center; cursor:pointer; }
@@ -562,8 +794,8 @@
         <div class="docsx-topbar">
           <div class="docsx-switcher">
             <h2 style="margin:0 8px 0 0;font-size:18px;">🎨 Media Studio</h2>
-            <button onclick="switchMediaTab('image')" id="btnImgTab" style="background:#2563eb;color:#ffffff;border:none;border-radius:8px;padding:7px 12px;cursor:pointer;font-weight:600;">🖼️ Image Editor</button>
-            <button onclick="switchMediaTab('video')" id="btnVidTab" style="background:#e2e8f0;color:#0f172a;border:none;border-radius:8px;padding:7px 12px;cursor:pointer;font-weight:600;">🎬 Video Tools</button>
+            <button type="button" id="btnImgTab" style="background:#2563eb;color:#ffffff;border:none;border-radius:8px;padding:7px 12px;cursor:pointer;font-weight:600;">🖼️ Image Editor</button>
+            <button type="button" id="btnVidTab" style="background:#e2e8f0;color:#0f172a;border:none;border-radius:8px;padding:7px 12px;cursor:pointer;font-weight:600;">🎬 Video Tools</button>
             <button type="button" id="docsxPacksToggleBtn" class="docsx-packs-btn">Packs</button>
             <span id="mediaStatus" class="docsx-muted">Ready</span>
           </div>
@@ -587,6 +819,7 @@
                 <path d="M23.5 4.5v5M21 7h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
               </svg>
             </button>
+            <button type="button" class="docsx-rail-btn" data-rail-tool="library" title="Drafts & Completed">📚</button>
             <button type="button" class="docsx-rail-btn" data-rail-tool="filters" title="Color & Vintage Modes">🎨</button>
             <button type="button" class="docsx-rail-btn" data-rail-tool="crop" title="Crop">✂️</button>
             <button type="button" class="docsx-rail-btn" data-rail-tool="text" title="Text">T</button>
@@ -630,11 +863,10 @@
     if (typeof window.initImageEditorUI === 'function') window.initImageEditorUI();
     if (typeof window.initVideoEditorUI === 'function') window.initVideoEditorUI();
 
-    switchMediaTab(studioState.activeTab === 'video' ? 'video' : 'image');
+    applyTabVisualState(studioState.activeTab === 'video' ? 'video' : 'image');
   }
 
-  function switchMediaTab(tab) {
-    const normalized = tab === 'video' ? 'video' : 'image';
+  function applyTabVisualState(normalized) {
     studioState.activeTab = normalized;
     saveStudioState();
 
@@ -658,7 +890,35 @@
     window.dispatchEvent(new CustomEvent('docsx:overlays-changed', { detail: { overlays: studioState.overlays } }));
   }
 
+  async function switchMediaTab(tab) {
+    const normalized = tab === 'video' ? 'video' : 'image';
+    if (normalized === studioState.activeTab) return;
+
+    const currentGuard =
+      studioState.activeTab === 'image' ? window.DocsXImageEditor?.guardLeave : window.DocsXVideoEditor?.guardLeave;
+
+    if (typeof currentGuard === 'function') {
+      const allowed = await currentGuard(() => applyTabVisualState(normalized));
+      if (!allowed) return;
+      return;
+    }
+    applyTabVisualState(normalized);
+  }
+
+  async function guardSectionLeave(onConfirmLeave) {
+    const currentGuard =
+      studioState.activeTab === 'image' ? window.DocsXImageEditor?.guardLeave : window.DocsXVideoEditor?.guardLeave;
+    if (typeof currentGuard === 'function') {
+      return currentGuard(onConfirmLeave);
+    }
+    onConfirmLeave?.();
+    return true;
+  }
+
   function bindStudioControls() {
+    document.getElementById('btnImgTab')?.addEventListener('click', () => switchMediaTab('image'));
+    document.getElementById('btnVidTab')?.addEventListener('click', () => switchMediaTab('video'));
+
     document.getElementById('docsxPacksToggleBtn')?.addEventListener('click', () => {
       studioState.packsOpen = !studioState.packsOpen;
       const drawer = document.getElementById('docsxPacksDrawer');
@@ -690,36 +950,72 @@
           return;
         }
 
+        if (tool === 'library') {
+          openVaultDrawer({
+            kind: studioState.activeTab,
+            onResume: (rec) => {
+              if (rec.kind === 'image') {
+                applyTabVisualState('image');
+                window.DocsXImageEditor?.loadRecord?.(rec);
+              } else {
+                applyTabVisualState('video');
+                window.DocsXVideoEditor?.loadRecord?.(rec);
+              }
+            }
+          });
+          return;
+        }
+
         if (tool === 'music') {
           requestMusicAccess(() => {
-            if (studioState.activeTab !== 'video') switchMediaTab('video');
+            applyTabVisualState('video');
             document.getElementById('musicUploadInput')?.click();
           });
           return;
         }
 
-        window.dispatchEvent(new CustomEvent('docsx:tool-selected', {
-          detail: { tab: studioState.activeTab, tool }
-        }));
+        window.dispatchEvent(
+          new CustomEvent('docsx:tool-selected', { detail: { tab: studioState.activeTab, tool } })
+        );
       });
     });
 
     document.getElementById('docsxMusicOnceBtn')?.addEventListener('click', () => resolveMusicPurchase('once'));
     document.getElementById('docsxMusicPermBtn')?.addEventListener('click', () => resolveMusicPurchase('permanent'));
     document.getElementById('docsxMusicCancelBtn')?.addEventListener('click', () => {
-      musicPendingCallback = null;
       const modal = document.getElementById('docsxMusicGateModal');
       if (modal) modal.style.display = 'none';
+      musicPendingCallback = null;
     });
-
-    bindOverlayEvents();
   }
+
+  bindOverlayEvents();
 
   window.switchMediaTab = switchMediaTab;
   window.renderMediaStudioHub = renderMediaStudioHub;
   window.DocsXMediaStudio = {
     getState: () => studioState,
     setStudioStatus,
-    requestMusicAccess
+    requestMusicAccess,
+    guardSectionLeave,
+    openLibrary: (kind) =>
+      openVaultDrawer({
+        kind: kind || studioState.activeTab,
+        onResume: (rec) => {
+          if (rec.kind === 'image') {
+            applyTabVisualState('image');
+            window.DocsXImageEditor?.loadRecord?.(rec);
+          } else {
+            applyTabVisualState('video');
+            window.DocsXVideoEditor?.loadRecord?.(rec);
+          }
+        }
+      })
   };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', renderMediaStudioHub);
+  } else {
+    renderMediaStudioHub();
+  }
 })();
