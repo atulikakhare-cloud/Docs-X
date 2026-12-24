@@ -28,8 +28,8 @@
       "games-ui.js",
       "editor.js",
       "media.js",
-      "video-editor.js",
-      "image-editor.js"
+      "video_editor.js",
+      "image_editor.js"
     ],
     "win": {
       "target": "nsis",
