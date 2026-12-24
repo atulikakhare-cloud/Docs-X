@@ -763,21 +763,22 @@
       .docsx-ov-rotate { top:-10px; left:-10px; }
       .docsx-ov-scale { bottom:-10px; right:-10px; }
       .docsx-ov-delete { top:-10px; right:-10px; background:#fee2e2; color:#991b1b; border-color:#fca5a5; }
-      .docsx-picker-drawer, .docsx-packs-drawer { background:#ffffff; border:1px solid #cbd5e1; border-radius:12px; padding:10px; }
-      .docsx-picker-tabs { display:flex; gap:8px; margin-bottom:8px; }
-      .docsx-picker-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(64px, 1fr)); gap:6px; max-height:175px; overflow-y:auto; }
-      .docsx-picker-tile { position:relative; border:1px solid #e2e8f0; border-radius:8px; background:#f8fafc; padding:6px; display:flex; align-items:center; justify-content:center; cursor:pointer; }
-      .docsx-badge { position:absolute; bottom:2px; right:2px; font-size:9px; padding:1px 4px; border-radius:5px; font-weight:700; }
+      .docsx-packs-drawer, .docsx-picker-drawer { background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:12px; display:flex; flex-direction:column; gap:10px; }
+      .docsx-packs-head { display:flex; justify-content:space-between; align-items:center; }
+      .docsx-packs-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:10px; }
+      .docsx-pack-card { border:1px solid #e2e8f0; border-radius:10px; padding:10px; display:flex; flex-direction:column; gap:6px; background:#f8fafc; }
+      .docsx-pack-title { font-weight:700; font-size:13px; }
+      .docsx-pack-buy { padding:7px 10px; border-radius:8px; border:none; background:#2563eb; color:#ffffff; font-weight:600; font-size:12px; cursor:pointer; }
+      .docsx-pack-buy:disabled { background:#94a3b8; cursor:default; }
+      .docsx-picker-tabs { display:flex; gap:8px; }
+      .docsx-picker-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(62px,1fr)); gap:8px; max-height:220px; overflow-y:auto; }
+      .docsx-picker-tile { position:relative; border:1px solid #e2e8f0; border-radius:10px; background:#f8fafc; padding:8px; display:flex; align-items:center; justify-content:center; cursor:pointer; }
+      .docsx-badge { position:absolute; bottom:2px; right:3px; font-size:9px; padding:1px 4px; border-radius:4px; font-weight:700; }
       .docsx-badge.free { background:#dcfce7; color:#166534; }
       .docsx-badge.locked { background:#fef3c7; color:#92400e; }
-      .docsx-packs-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
-      .docsx-packs-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:8px; }
-      .docsx-pack-card { border:1px solid #e2e8f0; border-radius:10px; padding:8px; background:#f8fafc; display:flex; flex-direction:column; gap:6px; }
-      .docsx-pack-buy { padding:6px 8px; border-radius:8px; border:none; background:#2563eb; color:#ffffff; font-weight:600; cursor:pointer; }
-      .docsx-pack-buy:disabled { background:#cbd5e1; color:#475569; cursor:default; }
-      .docsx-muted { font-size:11px; color:#475569; }
-      .docsx-modal-backdrop { position:fixed; inset:0; background:rgba(15,23,42,0.45); display:none; align-items:center; justify-content:center; z-index:9999; }
-      .docsx-modal-card { background:#ffffff; color:#0f172a; border-radius:12px; padding:16px; width:min(360px, 92vw); display:flex; flex-direction:column; gap:10px; border:1px solid #cbd5e1; }
+      .docsx-muted { color:#64748b; font-size:12px; }
+      .docsx-modal-backdrop { display:none; position:fixed; inset:0; background:rgba(2,6,23,0.65); align-items:center; justify-content:center; z-index:9999; padding:16px; }
+      .docsx-modal-card { background:#ffffff; color:#0f172a; border-radius:14px; padding:18px; width:min(360px,92vw); display:flex; flex-direction:column; gap:10px; box-shadow:0 20px 40px rgba(0,0,0,0.3); }
     `;
     document.head.appendChild(style);
   }
@@ -797,6 +798,7 @@
             <button type="button" id="btnImgTab" style="background:#2563eb;color:#ffffff;border:none;border-radius:8px;padding:7px 12px;cursor:pointer;font-weight:600;">🖼️ Image Editor</button>
             <button type="button" id="btnVidTab" style="background:#e2e8f0;color:#0f172a;border:none;border-radius:8px;padding:7px 12px;cursor:pointer;font-weight:600;">🎬 Video Tools</button>
             <button type="button" id="docsxPacksToggleBtn" class="docsx-packs-btn">Packs</button>
+            <button type="button" id="docsxTopExportBtn" class="docsx-packs-btn">Export</button>
             <span id="mediaStatus" class="docsx-muted">Ready</span>
           </div>
           <div style="display:flex;gap:8px;align-items:center;font-size:12px;">
@@ -915,6 +917,23 @@
     return true;
   }
 
+  function exportActiveMediaFromStudio() {
+    if (studioState.activeTab === 'video') {
+      if (typeof window.DocsXVideoEditor?.exportVideo === 'function') {
+        window.DocsXVideoEditor.exportVideo();
+        return;
+      }
+      document.getElementById('vidExportBtn')?.click();
+      return;
+    }
+
+    if (typeof window.DocsXImageEditor?.exportPNG === 'function') {
+      window.DocsXImageEditor.exportPNG();
+      return;
+    }
+    document.getElementById('imgExportPngBtn')?.click();
+  }
+
   function bindStudioControls() {
     document.getElementById('btnImgTab')?.addEventListener('click', () => switchMediaTab('image'));
     document.getElementById('btnVidTab')?.addEventListener('click', () => switchMediaTab('video'));
@@ -926,6 +945,8 @@
       renderPacksDrawer();
       saveStudioState();
     });
+
+    document.getElementById('docsxTopExportBtn')?.addEventListener('click', exportActiveMediaFromStudio);
 
     document.querySelectorAll('[data-picker-tab]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -974,6 +995,11 @@
           return;
         }
 
+        if (tool === 'export') {
+          exportActiveMediaFromStudio();
+          return;
+        }
+
         window.dispatchEvent(
           new CustomEvent('docsx:tool-selected', { detail: { tab: studioState.activeTab, tool } })
         );
@@ -998,6 +1024,7 @@
     setStudioStatus,
     requestMusicAccess,
     guardSectionLeave,
+    exportActiveMedia: exportActiveMediaFromStudio,
     openLibrary: (kind) =>
       openVaultDrawer({
         kind: kind || studioState.activeTab,
