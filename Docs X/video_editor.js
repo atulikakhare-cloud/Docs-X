@@ -290,6 +290,12 @@
 
     document.getElementById('vidExportBtn')?.addEventListener('click', exportVideo);
 
+    window.addEventListener('docsx:tool-selected', (e) => {
+      if (e.detail?.tab === 'video' && e.detail.tool === 'export') {
+        exportVideo();
+      }
+    });
+
     window.addEventListener('docsx:overlays-changed', () => {
       isDirty = Boolean(videoEl);
       renderTracks(musicName);
@@ -483,10 +489,12 @@
   }
 
   async function exportVideo() {
-    if (!videoEl || isExporting) {
-      if (!videoEl) setStatus('Upload a video before exporting.');
+    if (!videoEl) {
+      setStatus('Upload a video before exporting.');
+      alert('Please upload a video first.');
       return;
     }
+    if (isExporting) return;
 
     const tierKey = document.getElementById('vidExportTier')?.value || 'medium';
     const preset = EXPORT_TIERS[tierKey] || EXPORT_TIERS.medium;
@@ -571,6 +579,7 @@
   window.DocsXVideoEditor = {
     guardLeave,
     saveDraft: () => saveVideoToVault('draft'),
+    exportVideo,
     loadRecord: (rec) => {
       if (!rec?.blob) return;
       mountVideoBlob(rec.blob, rec.name || 'Saved video', {
