@@ -1233,10 +1233,16 @@
     let block = { x: fromLeft ? -90 : canvas.width, y: 270, w: 96, h: 20, vx: fromLeft ? 4.2 : -4.2 };
     let player = { x: 165, y: 234, vy: 0, jumping: false };
 
+    // Keep only the last 3 landed blocks visible beneath the player
+    const MAX_STACKS = 3;
+    const STACK_GAP = 24;
+    const BASE_STACK_Y = 274;
+    let landedStacks = [];
+
     function triggerJump() {
       if (!player.jumping) {
         player.jumping = true;
-        player.vy = -8.5;
+        player.vy = -12.5; // faster takeoff
         playClickSound(600, 0.04);
       }
     }
@@ -1257,14 +1263,19 @@
 
       if (player.jumping) {
         player.y += player.vy;
-        player.vy += 0.55;
+        player.vy += 1.25; // snappy gravity (~0.45s total air time)
         const feet = player.y + 36;
         if (feet >= block.y && feet <= block.y + block.h + 12 && player.x + 34 >= block.x - 10 && player.x <= block.x + block.w + 10) {
           stacked++;
           document.getElementById('sjCount').textContent = `Stacked: ${stacked} / 7`;
+
+          // Save where the player landed, shift older stacks down, and drop past 3
+          landedStacks.unshift({ x: block.x, y: BASE_STACK_Y, w: block.w, h: block.h, alpha: 1 });
+          landedStacks = landedStacks.slice(0, MAX_STACKS);
+
           player.jumping = false;
           player.vy = 0;
-          player.y = block.y - 36;
+          player.y = 234;
           if (stacked >= 7) {
             clearInterval(loop);
             return awardDoccees(reward, name);
@@ -1274,6 +1285,7 @@
           block.vx = fromLeft ? 4.4 : -4.4;
         } else if (player.y > canvas.height) {
           stacked = 0;
+          landedStacks = [];
           document.getElementById('sjCount').textContent = 'Stacked: 0 / 7 (Fell)';
           player.jumping = false;
           player.vy = 0;
@@ -1281,7 +1293,26 @@
         }
       }
 
+      // Smoothly drop older landed stacks down below the player
+      for (let i = 0; i < landedStacks.length; i++) {
+        const targetY = BASE_STACK_Y + i * STACK_GAP;
+        landedStacks[i].y += (targetY - landedStacks[i].y) * 0.35;
+        if (i === MAX_STACKS - 1 && landedStacks[i].y > BASE_STACK_Y + STACK_GAP * 1.6) {
+          landedStacks[i].alpha = Math.max(0, landedStacks[i].alpha - 0.12);
+        }
+      }
+
       ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Draw up to 3 landed blocks below the player
+      landedStacks.forEach((s, idx) => {
+        ctx.save();
+        ctx.globalAlpha = s.alpha * (1 - idx * 0.18);
+        ctx.fillStyle = '#0284c7';
+        ctx.fillRect(s.x, s.y, s.w, s.h);
+        ctx.restore();
+      });
+
       ctx.fillStyle = '#38bdf8';
       ctx.fillRect(block.x, block.y, block.w, block.h);
       ctx.fillStyle = '#fde047';
@@ -1290,7 +1321,6 @@
 
     activeGameCleanup = () => clearInterval(loop);
   }
-
   // 10. Pulse Tiles (Expanded 3x3 or 4x4 grid)
   function startPulseTiles(overlay, reward, name) {
     let size = 3, hits = 0, lit = 0;
