@@ -269,19 +269,29 @@
   async function exportImagePNG() {
     if (!sourceImg) {
       setStatus('Upload an image before exporting.');
+      alert('Please upload an image first.');
       return;
     }
 
-    const url = await renderExportDataUrl();
-    if (!url) return;
+    try {
+      const url = await renderExportDataUrl();
+      if (!url) {
+        setStatus('Could not render image export.');
+        return;
+      }
 
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${(currentName || 'docsx-image').replace(/\.[^.]+$/, '')}-export.png`;
-    a.click();
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${(currentName || 'docsx-image').replace(/\.[^.]+$/, '')}-export.png`;
+      a.click();
 
-    await saveImageToVault('completed');
-    setStatus('Exported image PNG and saved to Completed.');
+      await saveImageToVault('completed');
+      setStatus('Exported image PNG and saved to Completed.');
+    } catch (err) {
+      console.error('Image export failed:', err);
+      setStatus('Image export failed.');
+      alert('Could not export image PNG.');
+    }
   }
 
   async function guardLeave(onConfirmLeave) {
@@ -474,6 +484,7 @@
   window.DocsXImageEditor = {
     guardLeave,
     saveDraft: () => saveImageToVault('draft'),
+    exportPNG: exportImagePNG,
     loadRecord: (rec) => {
       if (!rec?.dataUrl) return;
       loadImageFromDataUrl(rec.dataUrl, rec.name || 'Saved image', {
